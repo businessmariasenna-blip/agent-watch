@@ -66,7 +66,7 @@ struct OnboardingView: View {
                     .font(.system(size: 9))
                     .foregroundColor(Theme.Text.dimmed)
 
-                TextField("192.168.1.x", text: $ipAddress)
+                TextField("192 168 1 x", text: $ipAddress)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
                     .foregroundColor(Theme.Text.primary)
                     .multilineTextAlignment(.center)
@@ -105,9 +105,28 @@ struct OnboardingView: View {
         }
     }
 
+    /// The watch keyboard/dictation often has no "." — accept "192 168 1 100",
+    /// "192,168,1,100" or dictated "192 ponto 168 ponto 1 ponto 100".
+    static func normalizeIP(_ raw: String) -> String? {
+        var text = raw.lowercased()
+        for word in ["ponto", "point", "dot"] {
+            text = text.replacingOccurrences(of: word, with: ".")
+        }
+        let parts = text
+            .split(whereSeparator: { !$0.isNumber })
+            .map(String.init)
+        guard parts.count == 4,
+              parts.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false })
+        else { return nil }
+        return parts.joined(separator: ".")
+    }
+
     private func connectManual() {
-        let ip = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !ip.isEmpty else { return }
+        guard let ip = Self.normalizeIP(ipAddress) else {
+            error = "Use 4 numbers, e.g. 192 168 1 100"
+            return
+        }
+        ipAddress = ip
         isSearching = true
         error = nil
 
