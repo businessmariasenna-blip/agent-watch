@@ -1,0 +1,72 @@
+# Gera um .ipa SEM assinatura (app do iPhone + app do Watch embutido)
+# pra assinar e instalar com o Sideloadly.
+name: Build IPA (sem assinatura)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      PROJECT: ios/ClaudeWatch/ClaudeWatch.xcodeproj
+      APP_NAME: Agent Watch
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão do Xcode
+        run: xcodebuild -version
+
+      # O catálogo de imagens do watchOS precisa da plataforma instalada.
+      - name: Garantir plataforma watchOS
+        run: |
+          if xcrun simctl list runtimes | grep -q watchOS; then
+            echo "watchOS já instalado"
+          else
+            xcodebuild -downloadPlatform watchOS
+          fi
+
+      - name: Compilar (Release, sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme ClaudeWatch \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+
+      - name: Empacotar .ipa
+        run: |
+          APP="build/Build/Products/Release-iphoneos/$APP_NAME.app"
+          test -d "$APP" || { echo "App do iPhone não encontrado"; exit 1; }
+          test -d "$APP/Watch/$APP_NAME.app" || { echo "App do Watch não foi embutido"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry AgentWatch-unsigned.ipa Payload
+          ls -lh AgentWatch-unsigned.ipa
+          echo "Apps no pacote:"
+          find Payload -name "*.app" -maxdepth 4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentWatch-unsigned-ipa
+          path: AgentWatch-unsigned.ipa
+          retention-days: 14

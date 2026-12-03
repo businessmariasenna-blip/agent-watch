@@ -11,12 +11,15 @@ set -e
 
 PORT="${1:-7860}"
 BRIDGE_URL="http://127.0.0.1:${PORT}"
-SETTINGS="$HOME/.claude/settings.json"
+# CLAUDE_WATCH_SETTINGS permite apontar pra settings de uma pasta (ver setup-project-hooks.sh)
+SETTINGS="${CLAUDE_WATCH_SETTINGS:-$HOME/.claude/settings.json}"
 
 # ── Remove mode ──────────────────────────────────────────────────────────────
 if [ "$1" = "--remove" ]; then
   # Remove codex wrapper
-  rm -f "$HOME/.local/bin/codex-watch" 2>/dev/null && echo "Removed codex-watch wrapper" || true
+  if [ -z "$CLAUDE_WATCH_SKIP_CODEX" ]; then
+    rm -f "$HOME/.local/bin/codex-watch" 2>/dev/null && echo "Removed codex-watch wrapper" || true
+  fi
 
   if [ ! -f "$SETTINGS" ]; then
     echo "No settings file found at $SETTINGS"
@@ -179,7 +182,7 @@ echo ""
 
 CODEX_CONFIG="$HOME/.codex/config.toml"
 
-if command -v codex &>/dev/null; then
+if [ -z "$CLAUDE_WATCH_SKIP_CODEX" ] && command -v codex &>/dev/null; then
   echo "Codex detected. Installing Codex hooks..."
   mkdir -p "$(dirname "$CODEX_CONFIG")"
 

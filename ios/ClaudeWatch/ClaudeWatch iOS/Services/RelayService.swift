@@ -673,7 +673,7 @@ final class RelayService: ObservableObject {
             withTimeInterval: 1.0,
             repeats: false
         ) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.flushTerminalBatch()
             }
         }
@@ -701,7 +701,7 @@ final class RelayService: ObservableObject {
             withTimeInterval: 1.0,
             repeats: true
         ) { [weak self] _ in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self, let start = self.sessionStartDate else { return }
                 self.elapsedSeconds = Int(Date().timeIntervalSince(start))
             }

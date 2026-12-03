@@ -1386,14 +1386,22 @@ async function handleHookError(req, res) {
   return jsonResponse(res, 200, { ok: true });
 }
 
-function handleStatus(_req, res) {
+// Only connections from this Mac itself (Claude Code hooks run locally).
+function isLoopback(req) {
+  const addr = req.socket.remoteAddress || "";
+  return addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
+}
+
+function handleStatus(req, res) {
   const mostRecentRunningSession = findMostRecentRunningSession();
+  // Unauthenticated LAN callers (discovery) don't get session folders.
+  const trusted = isLoopback(req) || requireAuth(req);
   return jsonResponse(res, 200, {
     bridgeId: BRIDGE_ID,
     sessionId: BRIDGE_ID, // backward compat
     state: bridgeState,
     availableAgents: availableAgentsList(),
-    sessions: getSessionsSnapshot(),
+    sessions: trusted ? getSessionsSnapshot() : [],
     sseClients: sseClients.size,
     pendingPermissions: pendingPermissions.size + codexSyntheticPermissions.size,
     eventBufferSize: sseBuffer.length,
@@ -1422,6 +1430,12 @@ const routes = {
 async function onRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const routeKey = `${req.method} ${url.pathname}`;
+
+  // Hooks are unauthenticated: accept them only from Claude Code on this Mac.
+  if (url.pathname.startsWith("/hooks/") && !isLoopback(req)) {
+    log("warn", `Rejected ${routeKey} from ${req.socket.remoteAddress}`);
+    return jsonResponse(res, 403, { error: "Hooks are local-only" });
+  }
 
   const handler = routes[routeKey];
   if (handler) {
