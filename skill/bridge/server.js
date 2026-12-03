@@ -1431,6 +1431,10 @@ async function onRequest(req, res) {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const routeKey = `${req.method} ${url.pathname}`;
 
+  if (!isLoopback(req)) {
+    log("info", `Request ${routeKey} from ${req.socket.remoteAddress}`);
+  }
+
   // Hooks are unauthenticated: accept them only from Claude Code on this Mac.
   if (url.pathname.startsWith("/hooks/") && !isLoopback(req)) {
     log("warn", `Rejected ${routeKey} from ${req.socket.remoteAddress}`);

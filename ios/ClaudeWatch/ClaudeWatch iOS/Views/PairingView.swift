@@ -200,13 +200,20 @@ struct PairingView: View {
         Task {
             do {
                 if showManualIP {
-                    let ip = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !ip.isEmpty else {
+                    // O teclado decimal em pt-BR mostra "," em vez de "." — aceita qualquer separador.
+                    let parts = ipAddress
+                        .split(whereSeparator: { !$0.isNumber })
+                        .map(String.init)
+                    guard parts.count == 4,
+                          parts.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false })
+                    else {
                         await MainActor.run {
-                            showPairingError("Please enter your Mac's IP address.")
+                            isConnecting = false
+                            showPairingError("IP inválido. Ex: 192,168,1,100")
                         }
                         return
                     }
+                    let ip = parts.joined(separator: ".")
                     try await relayService.pairWithIP(ip, code: code)
                 } else {
                     try await relayService.pair(code: code)

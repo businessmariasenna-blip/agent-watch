@@ -66,7 +66,7 @@ struct OnboardingView: View {
                     .font(.system(size: 9))
                     .foregroundColor(Theme.Text.dimmed)
 
-                TextField("192 168 1 x", text: $ipAddress)
+                TextField("Final do IP (ex: 100)", text: $ipAddress)
                     .font(.system(size: 16, weight: .bold, design: .monospaced))
                     .foregroundColor(Theme.Text.primary)
                     .multilineTextAlignment(.center)
@@ -105,16 +105,23 @@ struct OnboardingView: View {
         }
     }
 
-    /// The watch keyboard/dictation often has no "." — accept "192 168 1 100",
+    /// Prefixo usado quando só o final do IP é digitado.
+    static let defaultSubnet = "192.168.1"
+
+    /// The watch keyboard/dictation often has no "." — accept "100" (last part only), "192 168 1 100",
     /// "192,168,1,100" or dictated "192 ponto 168 ponto 1 ponto 100".
     static func normalizeIP(_ raw: String) -> String? {
         var text = raw.lowercased()
         for word in ["ponto", "point", "dot"] {
             text = text.replacingOccurrences(of: word, with: ".")
         }
-        let parts = text
+        var parts = text
             .split(whereSeparator: { !$0.isNumber })
             .map(String.init)
+        // Só o final (ex.: "100"): completa com a rede de casa mais comum.
+        if parts.count == 1, parts[0].count <= 3 {
+            parts = defaultSubnet.split(separator: ".").map(String.init) + parts
+        }
         guard parts.count == 4,
               parts.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false })
         else { return nil }
@@ -123,7 +130,7 @@ struct OnboardingView: View {
 
     private func connectManual() {
         guard let ip = Self.normalizeIP(ipAddress) else {
-            error = "Use 4 numbers, e.g. 192 168 1 100"
+            error = "Digite só o final do IP, ex: 100"
             return
         }
         ipAddress = ip
