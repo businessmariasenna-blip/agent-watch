@@ -192,8 +192,10 @@ struct SessionView: View {
         ]
         return s
     }()
+    _ = session
 
-    SessionView(sessionIndex: 0)
+    // `return` explícito: o Swift 5.9 (Xcode 15) não infere o retorno num #Preview com várias instruções.
+    return SessionView(sessionIndex: 0)
         .environmentObject(WatchViewState.shared)
 }
 
